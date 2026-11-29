@@ -1,5 +1,10 @@
 # DynaTokens: Controlling Token Dynamics for Continual Video-Language Understanding (EMNLP 2026)
 
+<p align="center">
+  <a href="https://arxiv.org/abs/2603.06662">[Paper]</a> |
+  <a href="https://cruiseresearchgroup.github.io/DynaTokens/">[Project Page]</a>
+</p>
+
 Official PyTorch implementation of **DynaTokens** (EMNLP 2026), a
 continual-learning method for multiple-choice VideoQA on top of a frozen
 multimodal LLM (LLaMA-2-7B + CLIP ViT-L/14).
