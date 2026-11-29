@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="description"
+        content="DynaTokens: Controlling Token Dynamics for Continual Video-Language Understanding (EMNLP 2026)">
+  <meta name="keywords" content="Continual learning, VideoQA, Multimodal LLM, Hypernetwork, Prompt tuning, EMNLP 2026">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DynaTokens: Controlling Token Dynamics for Continual Video-Language Understanding</title>
+
+  <!-- Open Graph / Twitter cards -->
+  <meta property="og:title" content="DynaTokens: Controlling Token Dynamics for Continual Video-Language Understanding">
+  <meta property="og:description" content="A transformer token generator that synthesises fine-tuning tokens on demand for continual VideoQA with multimodal LLMs. EMNLP 2026.">
+  <meta property="og:image" content="https://nktoan.github.io/dynatokens-emnlp2026/static/images/teaser.png">
+  <meta property="og:url" content="https://nktoan.github.io/dynatokens-emnlp2026/">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+  <link href="https://fonts.googleapis.com/css?family=Google+Sans|Noto+Sans|Castoro" rel="stylesheet">
+  <link rel="stylesheet" href="./static/css/bulma.min.css">
+  <link rel="stylesheet" href="./static/css/bulma-carousel.min.css">
+  <link rel="stylesheet" href="./static/css/bulma-slider.min.css">
+  <link rel="stylesheet" href="./static/css/fontawesome.all.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jpswalsh/academicons@1/css/academicons.min.css">
+  <link rel="stylesheet" href="./static/css/index.css">
+  <link rel="icon" type="image/svg+xml" href="./static/images/favicon.svg">
+
+  <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
+  <script defer src="./static/js/fontawesome.all.min.js"></script>
+  <script src="./static/js/bulma-carousel.min.js"></script>
+  <script src="./static/js/bulma-slider.min.js"></script>
+  <script src="./static/js/index.js"></script>
+
+  <style>
+    .grad-text {
+      font-weight: 700;
+      background: linear-gradient(90deg, #00b894, #2962ff);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      display: inline-block;
+    }
+    .fig { max-width: 100%; height: auto; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    .fig-caption { font-size: 0.95rem; color: #555; max-width: 900px; margin: 0.75rem auto 0; }
+    /* result tables, colours follow the paper */
+    .res-table { margin: 0 auto; font-size: 0.95rem; }
+    .res-table th { text-align: center !important; vertical-align: middle !important; background: #f7f9fc; }
+    .res-table td { text-align: center; vertical-align: middle; }
+    .res-table td.method { text-align: left; white-space: nowrap; }
+    .res-table .venue { color: #888; font-size: 0.8em; font-family: sans-serif; }
+    .res-table .acc { color: #007b43; }
+    .res-table .fog { color: #823c91; }
+    .res-table td.best { background: #fff7ad; color: #8b6c00; font-weight: 700; }
+    .res-table td.runner { background: #d8e7ff; color: #004c99; text-decoration: underline; }
+    .res-table tr.ours td { font-weight: 600; }
+    .table-wrap { overflow-x: auto; }
+    .tabs.is-toggle li.is-active a { background-color: #2962ff; border-color: #2962ff; }
+    .highlight-box { background: #f9f9f9; border-radius: 12px; padding: 2rem; max-width: 1000px; margin: 0 auto; }
+    .stat-tile { border-radius: 12px; background: #fff; box-shadow: 0 4px 12px rgba(0,0,0,0.08); padding: 1.25rem; text-align: center; height: 100%; }
+    .stat-tile .num { font-size: 2rem; font-weight: 700; }
+    .stat-tile .lbl { color: #666; font-size: 0.9rem; }
+    .check { color: #00b894; } .cross { color: #ff5f57; }
+    /* live demo */
+    .demo-card { background: #fff; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); padding: 1.5rem; }
+    .demo-video { width: 100%; border-radius: 10px; background: #000; display: block; }
+    .frame-strip { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin-top: 8px; }
+    .frame-strip img { width: 100%; border-radius: 4px; display: block; }
+    .q-select select { font-size: 1rem; }
+    .option-row { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 8px; margin: 4px 0; border: 1px solid #eee; }
+    .option-row .letter { font-weight: 700; width: 1.6em; }
+    .option-row.gt { background: #e8f8f0; border-color: #00b894; }
+    .option-row .tag { margin-left: auto; font-size: 0.8rem; font-weight: 600; color: #00b894; }
+    .pred-panel { border: 2px dashed #bbb; border-radius: 12px; padding: 14px; text-align: center; min-height: 130px; color: #999; }
+    .pred-panel h4 { margin: 0 0 6px; font-size: 1.05rem; color: #333; }
+    .pred-panel .ans { font-size: 1.15rem; font-weight: 700; margin: 6px 0; color: #222; }
+    .pred-panel .verdict { font-weight: 700; }
+    .pred-panel.ok { border: 2px solid #2e7d32; color: #2e7d32; }
+    .pred-panel.bad { border: 2px solid #c62828; color: #c62828; }
+    .route-chips span { display: inline-block; padding: 3px 10px; margin: 3px; border-radius: 999px; background: #eee; color: #666; font-size: 0.85rem; font-weight: 600; }
+    .route-chips span.hit { background: #2e7d32; color: #fff; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar" role="navigation" aria-label="main navigation">
+  <div class="navbar-brand">
+    <a role="button" class="navbar-burger" aria-label="menu" aria-expanded="false">
+      <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+    </a>
+  </div>
+  <div class="navbar-menu">
+    <div class="navbar-start" style="flex-grow: 1; justify-content: center;">
+      <a class="navbar-item" href="./">
+        <span class="icon"><i class="fas fa-home"></i></span>
+      </a>
+      <a class="navbar-item" href="#demo">🎬 Demo</a>
+      <div class="navbar-item has-dropdown is-hoverable">
+        <a class="navbar-link">More Research</a>
+        <div class="navbar-dropdown">
+          <a class="navbar-item" href="https://nktoan.github.io/h-Edit-cvpr25/">h-Edit (CVPR'25)</a>
+          <a class="navbar-item" href="https://arxiv.org/abs/2502.09655">BDBM (KDD'25)</a>
+          <a class="navbar-item" href="https://arxiv.org/abs/2402.02977">Variational Flow Models (arXiv)</a>
+          <a class="navbar-item" href="https://arxiv.org/abs/2212.03063">FAGT (KDD'23)</a>
+          <a class="navbar-item" href="https://arxiv.org/abs/2310.18598">RDM (WACV'24)</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- ═══════════════════════════ Hero ═══════════════════════════ -->
+<section class="hero">
+  <div class="hero-body">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered">
+        <div class="column has-text-centered">
+          <h1 class="title is-1 publication-title">
+            <span class="grad-text">DynaTokens</span>: Controlling Token Dynamics for Continual Video-Language Understanding
+          </h1>
+
+          <div class="is-size-5 publication-authors">
+            <span class="author-block"><a href="https://www.linkedin.com/in/nktoan99/">Toan Nguyen</a><sup>1</sup>,</span>
+            <span class="author-block">Yang Liu<sup>1</sup>,</span> <!-- TODO: homepage -->
+            <span class="author-block">Celso De Melo<sup>2</sup>,</span> <!-- TODO: homepage -->
+            <span class="author-block"><a href="https://www.unsw.edu.au/staff/flora-salim">Flora D. Salim</a><sup>1</sup></span>
+          </div>
+          <div class="is-size-5 publication-authors">
+            <span class="author-block"><sup>1</sup>School of Computer Science and Engineering, University of New South Wales (UNSW Sydney), Australia</span><br>
+            <span class="author-block"><sup>2</sup>DEVCOM Army Research Laboratory, USA</span>
+          </div>
+
+          <div class="is-size-5 publication-authors mt-4">
+            <span class="author-block" style="background-color: #f0f8ff; padding: 0.5em 1em; border-radius: 8px; display: inline-block; box-shadow: 0 4px 12px rgba(0,0,0,0.1);">
+              <span class="icon has-text-warning mr-1"><i class="fas fa-star"></i></span>
+              <span class="has-text-weight-semibold" style="color: #3273dc;">
+                EMNLP 2026 · <span style="color: #00b894;">Main Conference</span>
+              </span>
+            </span>
+          </div>
+
+          <!-- TODO: fill in once the programme is out
+          <div class="is-size-5 has-text-centered mt-4">
+            📍 <strong>Budapest, Hungary</strong> · Poster <strong>#TBD</strong><br>
+            🗓️ <strong>Session TBD</strong>
+          </div>
+          -->
+
+          <div class="column has-text-centered">
+            <div class="publication-links">
+              <span class="link-block">
+                <a href="https://arxiv.org/abs/2603.06662" class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="fas fa-file-pdf"></i></span><span>Paper</span>
+                </a>
+              </span>
+              <span class="link-block">
+                <a href="https://arxiv.org/abs/2603.06662" class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="ai ai-arxiv"></i></span><span>arXiv</span>
+                </a>
+              </span>
+              <span class="link-block">
+                <a href="https://github.com/cruiseresearchgroup/DynaTokens" class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="fab fa-github"></i></span><span>Code</span>
+                </a>
+              </span>
+              <span class="link-block">
+                <a href="#demo" class="button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="fas fa-play"></i></span><span>Demo</span>
+                </a>
+              </span>
+              <!-- TODO: Poster / Video
+              <span class="link-block">
+                <a href="#" class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="far fa-images"></i></span><span>Poster</span>
+                </a>
+              </span>
+              <span class="link-block">
+                <a href="#" class="external-link button is-normal is-rounded is-dark">
+                  <span class="icon"><i class="fab fa-youtube"></i></span><span>Video</span>
+                </a>
+              </span>
+              -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ Teaser + summary ═══════════════════════════ -->
+<section class="hero teaser">
+  <div class="container is-max-desktop">
+    <div class="content mt-4" style="max-width: 1500px; margin: 0 auto;">
+      <div style="border-radius: 12px; overflow: hidden; margin-bottom: 0.5rem;">
+        <img src="./static/images/teaser.png" alt="DynaTokens teaser" style="width: 100%; display: block;">
+      </div>
+      <p class="fig-caption has-text-centered">
+        Continual adaptation with DynaTokens: a <em>fixed-size</em> token generator synthesises <em>task-specific</em>
+        fine-tuning tokens on demand from a compact task code, for VideoQA and for cross-modal VisualQA → VideoQA transfer.
+        ❄️ frozen &nbsp; 🔥 trainable.
+      </p>
+    </div>
+
+    <div class="box highlight-box mt-5">
+      <div class="content">
+        <h2 class="title is-3 has-text-weight-semibold has-text-centered">
+          🚀 <span class="has-text-info"><strong>Summary of DynaTokens</strong></span>
+        </h2>
+        <p class="is-size-5 mt-4 has-text-centered">
+          A <em>hypernetwork</em> that generates adapter prompts <em>on demand</em> for continual VideoQA on a frozen multimodal LLM
+          <span class="has-text-grey-light">(LLaMA-2-7B + CLIP ViT-L/14)</span>: each task is only a compact code, so memory stays flat as tasks accumulate.
+        </p>
+        <p class="is-size-5 mt-4" style="text-align: left;">
+          🏆 <span class="has-text-success has-text-weight-semibold">New state of the art</span> on continual VideoQA:
+          <span class="has-text-primary has-text-weight-semibold">64.11 / 72.52 Acc</span> and
+          <span class="has-text-danger has-text-weight-semibold">4.76 / 9.76 forgetting</span> on NExT-QA / DramaQA,
+          and the best results on a 13-task NExT-QA → DramaQA stream and in zero-shot transfer.
+        </p>
+        <p class="is-size-5 mt-4" style="text-align: left;">
+          🧭 <span class="has-text-warning-dark has-text-weight-semibold">Gradient-free routing</span>: task keys come from frozen
+          embeddings through a fixed random projection, so the router has <em>no trainable parameters</em> and cannot drift.
+          No task id is needed at test time.
+        </p>
+        <p class="is-size-5 mt-4" style="text-align: left;">
+          🔭 <span class="has-text-link-dark has-text-weight-semibold">LookAhead regularisation (LA-Reg)</span>: a meta-learning-inspired
+          objective that looks ahead along the current-task update and anchors past-task <em>prompt outputs</em>, provably acting as a
+          cross-task sharpness penalty (SAM-like) that favours flatter minima.
+        </p>
+        <p class="is-size-5 mt-4" style="text-align: left;">
+          🖼️➡️🎬 A new <span class="has-text-info has-text-weight-semibold">ImageQA → VideoQA</span> continual protocol (Visual7W → NExT-QA):
+          DynaTokens stays robust where the strongest baseline degrades sharply.
+        </p>
+      </div>
+    </div>
+
+    <div class="columns is-centered mt-5" style="max-width: 1000px; margin: 0 auto;">
+      <div class="column is-3"><div class="stat-tile"><div class="num grad-text">+1.74</div><div class="lbl">Acc over Bisecle<br>on NExT-QA</div></div></div>
+      <div class="column is-3"><div class="stat-tile"><div class="num grad-text">≈26 KB</div><div class="lbl">storage per task,<br>constant along the stream</div></div></div>
+      <div class="column is-3"><div class="stat-tile"><div class="num grad-text">+6.65</div><div class="lbl">Acc over Bisecle on the<br>13-task NExT-QA → DramaQA stream</div></div></div>
+      <div class="column is-3"><div class="stat-tile"><div class="num grad-text">0</div><div class="lbl">trainable parameters<br>in the router</div></div></div>
+    </div>
+  </div>
+</section>
+
+<hr style="border: none; height: 1px; background-color: #ccc; opacity: 0.4; margin: 3rem 0;">
+
+<!-- ═══════════════════════════ Live demo ═══════════════════════════ -->
+<section class="section" id="demo">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered">🎬 Live Demo: after 8 tasks, who still remembers?</h2>
+    <p class="content is-size-5 has-text-centered" style="max-width: 950px; margin: 0 auto 1.5rem;">
+      Both models learned the same <strong>8 question-type tasks sequentially</strong> on NExT-QA (same backbone, data and schedule).
+      We now ask questions from tasks learned <em>earlier in the stream</em>. DynaTokens retrieves the task code from the question
+      (<strong>no task id given</strong>) and synthesises that task's fine-tuning tokens on the fly. Pick a question, watch the clip, then reveal the answers.
+    </p>
+
+    <div class="demo-card">
+      <div class="columns is-vcentered mb-2">
+        <div class="column is-9">
+          <div class="select is-fullwidth q-select">
+            <select id="demo-select" onchange="demoSelect(this.value)"></select>
+          </div>
+        </div>
+        <div class="column is-3 has-text-right">
+          <button class="button is-primary is-rounded" id="demo-reveal-btn" onclick="demoReveal()" style="background:#2962ff;">🔍 Reveal answers</button>
+        </div>
+      </div>
+
+      <div class="columns">
+        <div class="column is-7">
+          <video id="demo-video" class="demo-video" controls muted playsinline preload="metadata"></video>
+          <div class="frame-strip" id="demo-frames"></div>
+          <p class="fig-caption has-text-centered" style="margin-top:6px;">The 10 uniformly sampled frames the model actually sees.</p>
+        </div>
+        <div class="column is-5">
+          <p class="has-text-weight-semibold mb-2" id="demo-question"></p>
+          <div id="demo-options"></div>
+          <p class="fig-caption" style="margin-top:10px;">
+            Task of this question: <strong id="demo-task"></strong> &nbsp;·&nbsp; Ground-truth answer is highlighted after reveal.
+          </p>
+        </div>
+      </div>
+
+      <div class="columns mt-2">
+        <div class="column is-6"><div class="pred-panel" id="demo-left"><h4>Bisecle (NeurIPS'25)</h4><p>?</p><p>Press <b>Reveal answers</b></p></div></div>
+        <div class="column is-6"><div class="pred-panel" id="demo-right"><h4>DynaTokens (ours)</h4><p>?</p><p>Press <b>Reveal answers</b></p></div></div>
+      </div>
+
+      <div id="demo-routing" class="has-text-centered mt-3" style="display:none;">
+        <p class="has-text-weight-semibold mb-1">Gradient-free routing, no task id: retrieved task code
+          <span id="demo-routed" style="color:#2e7d32;"></span></p>
+        <div class="route-chips" id="demo-chips"></div>
+        <p class="fig-caption">Oracle routing (true task id) gives the same answer, so the gain comes from the generated tokens, not from routing luck.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  // Samples exported from the paper's demo (results.json); videos from NExT-QA.
+  const DEMO_TASKS = ["TP", "CW", "DC", "TC", "DL", "DO", "TN", "CH"];
+  const DEMO_SAMPLES = [
+    {id: "nextqa_CH_4272084125_q7", task: "CH", video: "4272084125",
+     question: "How is the lady opening the bottle?",
+     options: ["using two pots", "with a stick", "bottle opener", "hit the table", "press the button"],
+     answer: 2, ours: 2, oracle: 2, baseline: 4, routed: "CH"},
+    {id: "nextqa_TC_4272084125_q5", task: "TC", video: "4272084125",
+     question: "What did the lady do when she saw the camera facing her?",
+     options: ["amused", "drink from cup", "wipe her face", "smile and wave", "hold up the bottle"],
+     answer: 4, ours: 4, oracle: 4, baseline: 3, routed: "TC"},
+    {id: "nextqa_CW_8224492254_q5", task: "CW", video: "8224492254",
+     question: "Why did the baby put the adult's hand in his mouth?",
+     options: ["lick lady's hand", "bite her hand", "expressing his hunger", "kiss her hand", "teething"],
+     answer: 4, ours: 4, oracle: 4, baseline: 0, routed: "CW"},
+  ];
+  const TASK_FULL = {TP: "Temporal (previous)", CW: "Causal (why)", DC: "Descriptive (count)", TC: "Temporal (current)",
+                     DL: "Descriptive (location)", DO: "Descriptive (other)", TN: "Temporal (next)", CH: "Causal (how)"};
+  let demoIdx = 0, demoRevealed = false;
+
+  function demoRender() {
+    const s = DEMO_SAMPLES[demoIdx];
+    const letter = i => String.fromCharCode(65 + i);
+    document.getElementById('demo-question').textContent = 'Q: ' + s.question;
+    document.getElementById('demo-task').textContent = s.task + ' (' + TASK_FULL[s.task] + ')';
+    document.getElementById('demo-options').innerHTML = s.options.map((o, i) =>
+      '<div class="option-row' + (demoRevealed && i === s.answer ? ' gt' : '') + '"><span class="letter">' + letter(i) + '.</span><span>' + o + '</span>' +
+      (demoRevealed && i === s.answer ? '<span class="tag">ground truth</span>' : '') + '</div>').join('');
+
+    const panel = (id, name, pred) => {
+      const el = document.getElementById(id);
+      if (!demoRevealed) { el.className = 'pred-panel'; el.innerHTML = '<h4>' + name + '</h4><p style="font-size:1.6rem;margin:0;">?</p><p>Press <b>Reveal answers</b></p>'; return; }
+      const ok = pred === s.answer;
+      el.className = 'pred-panel ' + (ok ? 'ok' : 'bad');
+      el.innerHTML = '<h4>' + name + '</h4><p class="ans">' + letter(pred) + '. ' + s.options[pred] + '</p><p class="verdict">' + (ok ? '✅ CORRECT' : '❌ WRONG') + '</p>';
+    };
+    panel('demo-left', "Bisecle (NeurIPS'25)", s.baseline);
+    panel('demo-right', 'DynaTokens (ours)', s.ours);
+
+    const routing = document.getElementById('demo-routing');
+    routing.style.display = demoRevealed ? 'block' : 'none';
+    document.getElementById('demo-routed').textContent = s.routed + (s.routed === s.task ? ' (= true task)' : ' (true: ' + s.task + ')');
+    document.getElementById('demo-chips').innerHTML = DEMO_TASKS.map(t => '<span class="' + (t === s.routed ? 'hit' : '') + '">' + t + '</span>').join('');
+  }
+
+  function demoLoadVideo() {
+    const s = DEMO_SAMPLES[demoIdx];
+    const v = document.getElementById('demo-video');
+    const src = './static/demo/videos/' + s.video + '.mp4';
+    if (v.getAttribute('data-src') !== src) {
+      v.setAttribute('data-src', src); v.src = src;
+      v.poster = './static/demo/frames/' + s.video + '/poster.jpg';
+      v.load();
+    }
+    document.getElementById('demo-frames').innerHTML = Array.from({length: 10}, (_, i) =>
+      '<img src="./static/demo/frames/' + s.video + '/f' + String(i).padStart(2, '0') + '.jpg" alt="frame ' + i + '">').join('');
+  }
+
+  function demoSelect(i) { demoIdx = parseInt(i); demoRevealed = false; document.getElementById('demo-select').value = String(demoIdx); demoLoadVideo(); demoRender(); }
+  function demoReveal() { demoRevealed = true; demoRender(); }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    const sel = document.getElementById('demo-select');
+    sel.innerHTML = DEMO_SAMPLES.map((s, i) => '<option value="' + i + '">[' + s.task + '] ' + s.question + '</option>').join('');
+    demoSelect(0);
+  });
+</script>
+
+<!-- ═══════════════════════════ Challenges / Key idea / Method ═══════════════════════════ -->
+<section class="section">
+  <div class="container is-max-desktop">
+    <div class="tabs is-toggle is-fullwidth is-centered mb-5">
+      <ul>
+        <li class="is-active" id="tab-challenges-btn"><a onclick="showTab('challenges')">🔍 Challenges</a></li>
+        <li id="tab-key-idea-btn"><a onclick="showTab('key-idea')">💡 Key Idea</a></li>
+        <li id="tab-method-btn"><a onclick="showTab('method')">🧠 Method</a></li>
+        <li id="tab-theory-btn"><a onclick="showTab('theory')">📐 Theory</a></li>
+      </ul>
+    </div>
+
+    <!-- Challenges -->
+    <div id="tab-challenges" class="tab-content">
+      <h2 class="title is-3 has-text-centered">🔍 Challenges in Continual VideoQA with Multimodal LLMs</h2>
+      <div class="content is-size-5 has-text-justified" style="max-width: 1000px; margin: 0 auto;">
+        <p>• <strong>Plasticity vs. stability.</strong> Sharply shifting task distributions (e.g. different question types or video domains)
+          make sequential prompt updates <em>interfere</em> and erode prior knowledge: catastrophic forgetting.</p>
+        <p>• <strong>Per-task prompts scale poorly.</strong> Storing a separate adapter prompt per task (ProgPrompt, ModalPrompt) preserves knowledge
+          but memory grows with every task (≈5 MB per task on LLaMA-2-7B).</p>
+        <p>• <strong>Shared prompts conflict.</strong> Sharing prompt parameters (Bisecle, ColPro, L2P) is efficient but exposes the shared
+          components to conflicting gradients under a small prompt budget.</p>
+        <p>• <strong>Routers drift.</strong> Learned routers must themselves be protected against forgetting; when task identity is hidden at test time,
+          a drifting router silently sends samples to the wrong prompts.</p>
+        <p class="mt-4 has-text-weight-semibold has-text-centered has-text-info">
+          DynaTokens addresses all four with one shared token generator, compact task codes and drift-free routing.
+        </p>
+      </div>
+    </div>
+
+    <!-- Key idea -->
+    <div id="tab-key-idea" class="tab-content" style="display: none;">
+      <h2 class="title is-3 has-text-centered">💡 Key Idea</h2>
+      <p class="is-size-4 mb-4 has-text-centered">
+        <em>Continual prompt tuning</em> as <span class="has-text-link has-text-weight-semibold">on-demand token generation</span> from compact task codes
+      </p>
+      <div class="columns is-centered is-vcentered">
+        <div class="column is-5 has-text-centered">
+          <img src="./static/images/task_bank.png" alt="Task bank" class="fig" style="max-width: 85%;">
+          <p class="fig-caption">Task bank as key-value memory: frozen multimodal embeddings are projected with \( \Pi \) and normalised
+            into keys \( k^t \) that index the learnable task codes \( z_{\mathrm{sp}}^t \).</p>
+        </div>
+        <div class="column is-7">
+          <div class="content is-size-5 has-text-justified">
+            <p>
+              Instead of storing prompts, DynaTokens stores <strong>what to generate</strong> (a task code \( z^t \)) and <strong>how to route</strong>
+              (a task key \( k^t \)), and lets a single shared transformer hypernetwork \( H_\phi \) turn the code into the prompt tokens of every LLM layer.
+            </p>
+            <p>
+              The code is split into a shared, task-invariant part and a task-specific part,
+              \( z^t = [z_{\mathrm{inv}},\, z_{\mathrm{sp}}^t] \in \mathbb{R}^{N_z \times C_z} \).
+              On LLaMA-2-7B a task adds only \( N_{\mathrm{sp}} C_z + D_k \approx 6.7 \times 10^3 \) values
+              (<strong>≈26 KB</strong>) versus \( L_p N_p C \approx 1.3 \times 10^6 \) entries for a materialised prompt tensor: a ~200× reduction.
+            </p>
+            <p>
+              Keys live in a <strong>frozen, drift-free space</strong> (pretrained embeddings + a fixed Rademacher projection), so routing needs no
+              training and no anti-forgetting of its own; retention is handled entirely by the generator and its regularisation.
+            </p>
+            <p>
+              Because the generator is shared, its weights are the one thing that can forget. DynaTokens protects them with
+              <strong>LA-Reg</strong>: it looks ahead along the current-task gradient and penalises the change this would cause in the prompts
+              generated for <em>past</em> task codes, anchoring behaviour in prompt-output space rather than parameter space.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Method -->
+    <div id="tab-method" class="tab-content" style="display: none;">
+      <h2 class="title is-3 has-text-centered">🧠 Method</h2>
+      <p class="is-size-4 mb-4 has-text-centered">
+        <span class="grad-text">Token hypernetwork</span> + decoupled retrieval keys + look-ahead regularisation
+      </p>
+
+      <div class="columns is-centered is-vcentered mb-5">
+        <div class="column is-4 has-text-centered">
+          <img src="./static/images/token_generator.png" alt="Token generator" class="fig" style="max-width: 80%;">
+          <p class="fig-caption">Transformer token generator \( H_\phi \).</p>
+        </div>
+        <div class="column is-8">
+          <div class="content is-size-5 has-text-justified">
+            <h4><strong>A. Prompt generation via a token hypernetwork</strong></h4>
+            <p>
+              The generator is conditioned on the task code and on a learnable layer embedding \( e_\ell \) for each prompted layer
+              \( \ell \in \{1,\dots,L_p\} \), so a single network specialises prompts to the role of every transformer layer:
+            </p>
+            \[
+              P_\ell^t = H_\phi(z^t, e_\ell) \in \mathbb{R}^{N_p \times C}, \qquad
+              P^t = [P_1^t; \dots; P_{L_p}^t] \in \mathbb{R}^{L_p \times N_p \times C}.
+            \]
+            <p>
+              The code is projected to the generator width, \( X^t = z^t W_z + E_z \), the layer identity is injected by FiLM, a pooling
+              head derives \( N_p \) query tokens \( U^{(0)} \), and \( L_h \) pre-norm blocks let the queries read from the code and interact:
+            </p>
+            \[
+              \begin{aligned}
+                \bar U^{(\ell)} &= U^{(\ell)} + \mathrm{MHCA}\bigl(\mathrm{LN}(U^{(\ell)}), X^t\bigr), \\
+                \widetilde U^{(\ell)} &= \bar U^{(\ell)} + \mathrm{MHSA}\bigl(\mathrm{LN}(\bar U^{(\ell)})\bigr), \\
+                U^{(\ell+1)} &= \widetilde U^{(\ell)} + \mathrm{MLP}\bigl(\mathrm{LN}(\widetilde U^{(\ell)})\bigr),
+              \end{aligned}
+            \]
+            <p>followed by a shared head \( P_\ell^t = U^{(L_h)} W_o \). All \( L_p \) layers are generated in one batched call.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="content is-size-5 has-text-justified" style="max-width: 1000px; margin: 0 auto;">
+        <h4><strong>B. Decoupled, gradient-free retrieval keys</strong></h4>
+        <p>
+          Codes optimised for generation need not be good retrieval prototypes, so each task keeps a separate key grounded in the
+          <em>frozen</em> input embeddings \( (V_i^t, Q_i^t) \):
+        </p>
+        \[
+          r_i^t = \mathrm{Norm}\!\bigl(\Pi\,\mathrm{Pool}([V_i^t;\, Q_i^t])\bigr), \qquad
+          k^t = \mathrm{Norm}\!\Bigl(\tfrac{1}{N_t}\sum_{i=1}^{N_t} r_i^t\Bigr),
+        \]
+        <p>
+          where \( \Pi \in \mathbb{R}^{D_k \times C} \) is a fixed Rademacher random projection (Johnson-Lindenstrauss).
+          Routing adds <strong>no trainable parameters</strong> and needs no rehearsal.
+          <span class="has-text-info has-text-weight-semibold">✅ Pooling the question tokens alone already gives discriminative keys.</span>
+        </p>
+
+        <h4><strong>C. Warm-starting new task codes</strong></h4>
+        <p>For \( t > 1 \), the task-specific code is initialised by soft retrieval of past codes in key space:</p>
+        \[
+          z_{\mathrm{sp}}^t = \sum_{\tau &lt; t} w_\tau^t\, z_{\mathrm{sp}}^\tau + \epsilon, \qquad
+          w_\tau^t = \frac{\exp(\cos(k^t, k^\tau)/\rho_z)}{\sum_{j &lt; t}\exp(\cos(k^t, k^j)/\rho_z)}, \quad \epsilon \sim \mathcal{N}(0,\sigma^2 I),
+        \]
+        <p>so semantically related past tasks provide positive transfer instead of optimising from scratch.</p>
+
+        <h4><strong>D. LookAhead regularisation (LA-Reg)</strong></h4>
+        <p>
+          Let \( \phi^\star \) be the generator snapshot before task \( t \) and \( \Delta\phi \) the update from \( M \) inner-loop steps on
+          the current-task NLL. LA-Reg penalises the drift this update would cause on the prompts of stored past codes:
+        </p>
+        \[
+          \mathcal{L}_{\mathrm{LA\text{-}Reg}}^t = \sum_{\tau &lt; t} \bigl\| H_{\phi^\star}(z^\tau) - H_{\phi+\Delta\phi}(z^\tau) \bigr\|_2^2 .
+        \]
+        <p>
+          It needs only the stored <em>codes</em>, not raw data: past prompt behaviour is reconstructed on the fly through \( H_{\phi^\star} \).
+          The shared code is additionally anchored with \( \|z_{\mathrm{inv}} - z_{\mathrm{inv}}^\star\|_2^2 \).
+        </p>
+        <div class="has-text-centered my-4">
+          <img src="./static/images/la_reg_geometry.png" alt="Geometry of LA-Reg" class="fig" style="max-width: 55%;">
+          <p class="fig-caption">LA-Reg balances progress along the task-\( t \) gradient with alignment to the task-\( (t-1) \) anchor,
+            steering optimisation into the shared low-loss basin (green) and yielding flatter cross-task minima.</p>
+        </div>
+
+        <h4><strong>E. Full objective</strong></h4>
+        \[
+          \mathcal{L}_{\mathrm{Final}}^t
+          = \mathcal{L}_{\mathrm{NLL}}^t
+          + \lambda_{\mathrm{LA\text{-}Reg}}\,\mathcal{L}_{\mathrm{LA\text{-}Reg}}^t
+          + \lambda_{\mathrm{inv}}\, \|z_{\mathrm{inv}} - z_{\mathrm{inv}}^\star\|_2^2
+          + \lambda_{\mathrm{VAQ}}\,\mathcal{L}_{\mathrm{VAQ}}^t
+          + \lambda_{\mathrm{QAV}}\,\mathcal{L}_{\mathrm{QAV}}^t ,
+        \]
+        <p>
+          with two auxiliary cross-modal objectives (predict the question from video + answer, and the video from question + answer).
+          A causal view of the VideoQA graph \( V \to Q,\; V \to A,\; Q \to A \) explains their asymmetric weights: \( p(Q \mid V, A) \)
+          follows a feasible causal direction, while \( p(V \mid Q, A) \) is anti-causal and is kept only as a light visual-grounding signal.
+          One default setting is used across all benchmarks, leaving DynaTokens <strong>tuning-free at deployment</strong>.
+        </p>
+
+        <h4><strong>F. Task bank and task-agnostic inference</strong></h4>
+        <p>
+          After task \( t \) only \( (k^t, z_{\mathrm{sp}}^t) \) is cached. At test time the nearest task is retrieved by cosine similarity,
+        </p>
+        \[
+          t^\star = \arg\max_{\tau \le t} \cos(r_{\mathrm{test}}, k^\tau),
+        \]
+        <p>
+          the code \( z^{t^\star} = [z_{\mathrm{inv}}, z_{\mathrm{sp}}^{t^\star}] \) is reconstructed and the prompts
+          \( P_{\mathrm{test}} = H_\phi(z^{t^\star}) \) are synthesised on the fly. <strong>No task identifier is required.</strong>
+        </p>
+      </div>
+    </div>
+
+    <!-- Theory -->
+    <div id="tab-theory" class="tab-content" style="display: none;">
+      <h2 class="title is-3 has-text-centered">📐 Why does it resist forgetting?</h2>
+      <div class="content is-size-5 has-text-justified" style="max-width: 1000px; margin: 0 auto;">
+        <h4><strong>LA-Reg is a task-wise sharpness penalty</strong></h4>
+        <p>
+          Let \( J_\phi(z) = \partial H_\phi(z)/\partial\phi \) and \( g(\phi) = \nabla_\phi \mathcal{L}_{\mathrm{NLL}}^t(\phi) \), so the look-ahead
+          update is \( \Delta\phi = -\eta\, g(\phi) \). Under mild smoothness assumptions and for small \( \eta \),
+        </p>
+        \[
+          \Bigl| \mathcal{L}_{\mathrm{LA\text{-}Reg}}^{t}(\phi) - \eta^2 \sum_{\tau &lt; t} \| J_{\phi}(z^\tau)\, g(\phi) \|_2^2 \Bigr|
+          \le C(\varepsilon^2 + \varepsilon\eta + \eta^3).
+        \]
+        <p>
+          The leading term flags <em>sharp</em> directions where fitting task \( t \) erodes past behaviour; LA-Reg penalises them and
+          encourages flatter cross-task basins. The connection to sharpness-aware minimisation (SAM) is scoped: SAM perturbs all
+          parameters with respect to the training loss, LA-Reg perturbs only \( \phi \) and measures the induced drift of past-task prompt outputs.
+        </p>
+        <h4><strong>Low-rank adaptation on a shared manifold</strong></h4>
+        <p>
+          Local updates to a generated prompt \( H_\phi(z^t) \) lie in the range of the Jacobian \( J_z H_\phi(z^t) \), whose dimension is bounded by the
+          code budget \( N_z C_z \ll L_p N_p C \). DynaTokens therefore confines adaptation to a low-dimensional shared manifold inside the much
+          larger prompt space: task codes give task-specific control, the shared generator biases prompts toward reusable cross-task structure.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr style="border: none; height: 1px; background-color: #ccc; opacity: 0.4; margin: 3rem 0;">
+
+<!-- ═══════════════════════════ Results ═══════════════════════════ -->
+<section class="section">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered">✨ Results</h2>
+    <p class="has-text-centered is-size-6 mb-4" style="color:#666;">
+      <span class="acc" style="color:#007b43;">Acc ↑</span>: average top-1 accuracy over all tasks after the sequence &nbsp;·&nbsp;
+      <span style="color:#823c91;">For ↓</span>: average forgetting (drop from each task's peak to its final accuracy) &nbsp;·&nbsp;
+      <span style="background:#fff7ad;color:#8b6c00;padding:0 6px;border-radius:4px;font-weight:700;">best</span>
+      <span style="background:#d8e7ff;color:#004c99;padding:0 6px;border-radius:4px;text-decoration:underline;">second best</span>.
+      All methods share the same frozen LLaMA-2-7B + CLIP ViT-L/14 backbone with 32 adapter layers.
+    </p>
+
+    <div class="tabs is-toggle is-centered is-fullwidth mb-4">
+      <ul>
+        <li class="is-active" id="tab-videoqa-btn"><a onclick="showResultTab('videoqa')">🎬 Continual VideoQA</a></li>
+        <li id="tab-stream-btn"><a onclick="showResultTab('stream')">🔗 13-task stream &amp; zero-shot</a></li>
+        <li id="tab-crossmodal-btn"><a onclick="showResultTab('crossmodal')">🖼️➡️🎬 ImageQA → VideoQA</a></li>
+      </ul>
+    </div>
+
+    <!-- Continual VideoQA -->
+    <div id="tab-videoqa" class="result-tab-content">
+      <h4 class="title is-4">🎬 Continual VideoQA on NExT-QA (8 tasks) and DramaQA (5 tasks)</h4>
+      <div class="table-wrap">
+      <table class="table is-bordered is-narrow is-hoverable res-table">
+        <thead>
+          <tr><th rowspan="2">Method</th><th colspan="2" style="background:#e8f0ff;">NExT-QA</th><th colspan="2" style="background:#e6f5ec;">DramaQA</th></tr>
+          <tr><th class="acc">Acc ↑</th><th class="fog">For ↓</th><th class="acc">Acc ↑</th><th class="fog">For ↓</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="method">LLaMA-Adapter <span class="venue">(ICLR'24)</span></td><td>46.58</td><td>13.83</td><td>60.99</td><td>24.39</td></tr>
+          <tr><td class="method">L2P <span class="venue">(CVPR'22)</span></td><td>48.82</td><td>12.25</td><td>62.50</td><td>20.67</td></tr>
+          <tr><td class="method">DualPrompt <span class="venue">(ECCV'22)</span></td><td>50.62</td><td>11.74</td><td>65.89</td><td>17.93</td></tr>
+          <tr><td class="method">LAE <span class="venue">(ICCV'23)</span></td><td>49.38</td><td>11.47</td><td>65.82</td><td>17.35</td></tr>
+          <tr><td class="method">ProgPrompt <span class="venue">(ICLR'23)</span></td><td>53.95</td><td>10.69</td><td>67.92</td><td>14.95</td></tr>
+          <tr><td class="method">ColPro <span class="venue">(EMNLP'24)</span></td><td>55.14</td><td>7.43</td><td>71.24</td><td>12.64</td></tr>
+          <tr><td class="method">DAM <span class="venue">(WACV'25)</span></td><td>53.88</td><td>9.99</td><td>67.37</td><td>15.19</td></tr>
+          <tr><td class="method">Bisecle <span class="venue">(NeurIPS'25)</span></td><td class="runner">62.37</td><td class="runner">5.34</td><td class="runner">71.49</td><td class="runner">10.37</td></tr>
+          <tr class="ours"><td class="method"><strong>DynaTokens</strong> <span class="venue">(ours)</span></td><td class="best">64.11</td><td class="best">4.76</td><td class="best">72.52</td><td class="best">9.76</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="fig-caption has-text-centered mb-5">
+        DynaTokens sets a new state of the art on both benchmarks: +1.74 Acc and −0.58 forgetting over Bisecle on NExT-QA,
+        +1.03 Acc and −0.61 forgetting on DramaQA.
+      </p>
+
+      <h4 class="mb-2"><strong>Accuracy and forgetting after every task (NExT-QA)</strong></h4>
+      <div class="columns is-centered">
+        <div class="column is-6 has-text-centered"><img src="./static/images/avg_accuracy_per_task.png" alt="Average accuracy per task" class="fig"></div>
+        <div class="column is-6 has-text-centered"><img src="./static/images/avg_forgetting_per_task.png" alt="Average forgetting per task" class="fig"></div>
+      </div>
+      <p class="fig-caption has-text-centered">
+        DynaTokens leads Bisecle throughout the sequence and the gap widens as tasks accumulate: the largest single-task gains are
+        +5.07 Acc (DC) and −2.75 forgetting (TN). TP is excluded from the accuracy plot and TP-CW from the forgetting plot (forgetting starts at DC).
+      </p>
+    </div>
+
+    <!-- Stream + zero-shot -->
+    <div id="tab-stream" class="result-tab-content" style="display: none;">
+      <h4 class="title is-4">🔗 Continual-dataset stream NExT-QA → DramaQA (13 tasks)</h4>
+      <p class="content is-size-5">
+        A longer sequence with a substantial domain shift (real-world videos → movie scenes). Acc and forgetting are averaged over all 13 tasks.
+      </p>
+      <div class="columns is-centered">
+        <div class="column is-6">
+          <div class="table-wrap">
+          <table class="table is-bordered is-narrow is-hoverable res-table">
+            <thead><tr><th>Method</th><th class="acc">Acc ↑</th><th class="fog">For ↓</th></tr></thead>
+            <tbody>
+              <tr><td class="method">ProgPrompt <span class="venue">(ICLR'23)</span></td><td>48.43</td><td class="runner">11.88</td></tr>
+              <tr><td class="method">ColPro <span class="venue">(EMNLP'24)</span></td><td>54.18</td><td>12.49</td></tr>
+              <tr><td class="method">Bisecle <span class="venue">(NeurIPS'25)</span></td><td class="runner">55.31</td><td>13.30</td></tr>
+              <tr class="ours"><td class="method"><strong>DynaTokens</strong> <span class="venue">(ours)</span></td><td class="best">61.96</td><td class="best">11.72</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </div>
+        <div class="column is-6">
+          <h5 class="title is-5 has-text-centered">Zero-shot inference (train on one benchmark, test on the other)</h5>
+          <div class="table-wrap">
+          <table class="table is-bordered is-narrow is-hoverable res-table">
+            <thead><tr><th>Method</th><th>OOD on NExT-QA</th><th>OOD on DramaQA</th></tr></thead>
+            <tbody>
+              <tr><td class="method">ProgPrompt <span class="venue">(ICLR'23)</span></td><td class="runner">30.55</td><td>39.24</td></tr>
+              <tr><td class="method">ColPro <span class="venue">(EMNLP'24)</span></td><td>27.73</td><td class="runner">51.47</td></tr>
+              <tr><td class="method">Bisecle <span class="venue">(NeurIPS'25)</span></td><td>27.86</td><td>49.07</td></tr>
+              <tr class="ours"><td class="method"><strong>DynaTokens</strong> <span class="venue">(ours)</span></td><td class="best">36.29</td><td class="best">52.83</td></tr>
+            </tbody>
+          </table>
+          </div>
+        </div>
+      </div>
+      <p class="fig-caption has-text-centered">
+        Zero-shot transfer also stress-tests the routing mechanism under out-of-distribution inputs: DynaTokens generalises most robustly.
+      </p>
+    </div>
+
+    <!-- Cross-modal -->
+    <div id="tab-crossmodal" class="result-tab-content" style="display: none;">
+      <h4 class="title is-4">🖼️➡️🎬 Continual ImageQA → VideoQA (Visual7W → NExT-QA)</h4>
+      <p class="content is-size-5">
+        A new protocol: pretrain on Visual7W (28K images, 140K QA pairs) as one task, then continue with the 8-task NExT-QA stream.
+        The switch from static images to temporal video induces both a <em>modality</em> and a <em>domain</em> mismatch.
+      </p>
+      <div class="table-wrap">
+      <table class="table is-bordered is-narrow is-hoverable res-table">
+        <thead>
+          <tr><th rowspan="2">Method</th><th colspan="2" style="background:#efe8fa;">Visual7W</th><th colspan="2" style="background:#e8f0ff;">NExT-QA</th></tr>
+          <tr><th class="acc">Acc ↑</th><th class="fog">For ↓</th><th class="acc">Acc ↑</th><th class="fog">For ↓</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="method">Bisecle <span class="venue">(NeurIPS'25)</span></td><td>41.90</td><td>28.89</td><td>58.24</td><td>5.93</td></tr>
+          <tr class="ours"><td class="method"><strong>DynaTokens</strong> <span class="venue">(ours)</span></td><td class="best">43.44</td><td class="best">27.92</td><td class="best">62.31</td><td class="best">5.02</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="fig-caption has-text-centered mb-5">
+        ImageQA → VideoQA induces slight negative transfer: Bisecle's NExT-QA accuracy collapses from 62.37 (VideoQA only) to 58.24 (−4.13),
+        DynaTokens degrades only mildly (64.11 → 62.31, −1.80).
+      </p>
+      <div class="columns is-centered is-vcentered">
+        <div class="column is-7 has-text-centered"><img src="./static/images/mean_sim_per_layer.png" alt="Image-video prompt similarity per layer" class="fig"></div>
+        <div class="column is-5">
+          <div class="content is-size-5 has-text-justified">
+            <p><strong>Why it works:</strong> prompt similarity between ImageQA and VideoQA tasks peaks around layers 5-11 (mean ≈ 0.7) and steadily declines
+              toward the final layers (≈ 0.3). Mid-layer semantics are shared; <em>late layers specialise for temporal reasoning</em>.</p>
+            <p>Guided by this, LA-Reg is relaxed on the ImageQA task during the transition, so the generator can reshape temporal-specific layers while
+              the shared task code preserves reusable mid-layer structure, a selective relaxation enabled by layer-conditioned generation.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr style="border: none; height: 1px; background-color: #ccc; opacity: 0.4; margin: 3rem 0;">
+
+<!-- ═══════════════════════════ Ablations & analysis ═══════════════════════════ -->
+<section class="section">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered">🔍 Ablations &amp; Analysis</h2>
+    <div class="content is-size-5" style="max-width: 1000px; margin: 0 auto;">
+      <ul>
+        <li>🔭 <strong>LA-Reg is the main driver of anti-forgetting:</strong> adding it alone lifts NExT-QA Acc from 21.28 to 62.12 and cuts forgetting by more than 3×.</li>
+        <li>🪜 <strong>More look-ahead steps help monotonically</strong> (54.54 → 62.30 → 63.92 → 64.11 Acc); the 1-step variant halves training time and is a practical default.</li>
+        <li>💾 <strong>Deployment cost stays flat:</strong> ≈26 KB per task and inference latency within ≈3% of the baselines.</li>
+        <li>🧩 <strong>Prompt tokens self-organise by reasoning skill</strong> rather than by the dataset's taxonomy, and clusters stay well separated after the whole stream.</li>
+      </ul>
+    </div>
+
+    <div class="tabs is-toggle is-centered is-fullwidth mb-4">
+      <ul>
+        <li class="is-active" id="tab-ablation-loss-btn"><a onclick="showAblationTab('loss')">🧪 Loss terms</a></li>
+        <li id="tab-ablation-steps-btn"><a onclick="showAblationTab('steps')">🪜 Look-ahead steps</a></li>
+        <li id="tab-ablation-cost-btn"><a onclick="showAblationTab('cost')">💾 Deployment cost</a></li>
+        <li id="tab-ablation-tokens-btn"><a onclick="showAblationTab('tokens')">🧩 Token analysis</a></li>
+      </ul>
+    </div>
+
+    <div id="tab-ablation-loss" class="ablation-tab-content">
+      <h4 class="title is-4">🧪 Contribution of the loss terms (NExT-QA)</h4>
+      <div class="table-wrap">
+      <table class="table is-bordered is-narrow is-hoverable res-table">
+        <thead><tr><th>\( \mathcal{L}_{\text{LA-Reg}} \)</th><th>\( \mathcal{L}_{\text{Inv}} \)</th><th>\( \mathcal{L}_{\text{Aux}} \)</th><th class="acc">Acc ↑</th><th class="fog">For ↓</th></tr></thead>
+        <tbody>
+          <tr><td class="cross">✗</td><td class="cross">✗</td><td class="cross">✗</td><td>21.28</td><td>16.46</td></tr>
+          <tr><td class="cross">✗</td><td class="cross">✗</td><td class="check">✓</td><td>54.54</td><td>8.83</td></tr>
+          <tr><td class="check">✓</td><td class="cross">✗</td><td class="cross">✗</td><td>62.12</td><td>5.46</td></tr>
+          <tr><td class="check">✓</td><td class="check">✓</td><td class="cross">✗</td><td>62.41</td><td>5.19</td></tr>
+          <tr><td class="check">✓</td><td class="cross">✗</td><td class="check">✓</td><td class="runner">63.79</td><td class="runner">4.88</td></tr>
+          <tr class="ours"><td class="check">✓</td><td class="check">✓</td><td class="check">✓</td><td class="best">64.11</td><td class="best">4.76</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="fig-caption has-text-centered">
+        \( \mathcal{L}_{\text{Inv}} \): invariance term on \( z_{\mathrm{inv}} \); \( \mathcal{L}_{\text{Aux}} \): weighted VAQ + QAV auxiliary objectives.
+        The three terms are complementary: the full objective is best on both metrics.
+      </p>
+    </div>
+
+    <div id="tab-ablation-steps" class="ablation-tab-content" style="display: none;">
+      <h4 class="title is-4">🪜 Effect of look-ahead steps \( M \) (NExT-QA)</h4>
+      <div class="table-wrap">
+      <table class="table is-bordered is-narrow is-hoverable res-table">
+        <thead><tr><th>Look-ahead steps</th><th class="acc">Acc ↑</th><th class="fog">For ↓</th><th>Training time</th></tr></thead>
+        <tbody>
+          <tr><td class="cross">no LA-Reg</td><td>54.54</td><td>8.83</td><td>–</td></tr>
+          <tr><td>0</td><td>62.30</td><td>5.40</td><td>–</td></tr>
+          <tr><td>1</td><td class="runner">63.92</td><td class="runner">5.02</td><td>2.46 h</td></tr>
+          <tr class="ours"><td>2</td><td class="best">64.11</td><td class="best">4.76</td><td>5.55 h</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="fig-caption has-text-centered">
+        Both metrics improve monotonically with more steps. The 1-step variant halves training time, trims peak memory by ≈20% and still
+        surpasses Bisecle (63.92 vs 62.37 Acc, 5.02 vs 5.34 forgetting).
+      </p>
+    </div>
+
+    <div id="tab-ablation-cost" class="ablation-tab-content" style="display: none;">
+      <h4 class="title is-4">💾 Deployment cost (per task, batch size 1)</h4>
+      <div class="table-wrap">
+      <table class="table is-bordered is-narrow is-hoverable res-table">
+        <thead><tr><th></th><th>Bisecle</th><th>ProgPrompt</th><th>DynaTokens</th></tr></thead>
+        <tbody>
+          <tr><td class="method">Storage / task</td><td>≈16 KB</td><td>≈5 MB</td><td>≈26 KB</td></tr>
+          <tr><td class="method">Latency (ms / query)</td><td>47.7</td><td>48.4</td><td>49.3</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p class="fig-caption has-text-centered">
+        Per-task storage is a compact code that stays constant along the stream, whereas ProgPrompt materialises a prompt per task and its memory grows
+        with the sequence. Inference latency is essentially identical, since prompt synthesis is one forward pass through the small generator.
+        The look-ahead inner loop only costs training time, not deployment time.
+      </p>
+    </div>
+
+    <div id="tab-ablation-tokens" class="ablation-tab-content" style="display: none;">
+      <h4 class="title is-4">🧩 What do the generated tokens look like?</h4>
+      <div class="columns is-centered">
+        <div class="column is-6 has-text-centered">
+          <img src="./static/images/tsne_nextqa.png" alt="t-SNE of prompt tokens on NExT-QA" class="fig">
+          <p class="fig-caption">NExT-QA, adapter layer 12</p>
+        </div>
+        <div class="column is-6 has-text-centered">
+          <img src="./static/images/tsne_dramaqa.png" alt="t-SNE of prompt tokens on DramaQA" class="fig">
+          <p class="fig-caption">DramaQA, adapter layer 9</p>
+        </div>
+      </div>
+      <p class="fig-caption has-text-centered">
+        t-SNE of task-specific prompt tokens at the most discriminative mid layer. Tasks demanding similar reasoning cluster together
+        (DL/TC for spatio-temporal grounding on NExT-QA, DO/DL for visual grounding on DramaQA) while semantically distinct tasks (CW, TP) are outliers.
+        Clusters remain compact and well separated after the whole continual trajectory, qualitative evidence of mitigated forgetting.
+      </p>
+    </div>
+  </div>
+</section>
+
+<hr style="border: none; height: 1px; background-color: #ccc; opacity: 0.4; margin: 3rem 0;">
+
+<!-- ═══════════════════════════ Code ═══════════════════════════ -->
+<section class="section">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered">💻 Code</h2>
+    <div class="content is-size-5 has-text-centered" style="max-width: 900px; margin: 0 auto;">
+      <p>
+        Paper: <a href="https://arxiv.org/abs/2603.06662">arXiv:2603.06662</a>. Training and evaluation code for NExT-QA, DramaQA, the 13-task stream and the Visual7W → NExT-QA protocol is available at
+        <a href="https://github.com/cruiseresearchgroup/DynaTokens">github.com/cruiseresearchgroup/DynaTokens</a>.
+      </p>
+      <pre class="has-text-left" style="border-radius: 8px;"><code>git clone https://github.com/cruiseresearchgroup/DynaTokens.git
+cd DynaTokens
+conda env create -f environment.yml &amp;&amp; conda activate dynatokens
+bash scripts/run_nextqa.sh      # continual NExT-QA (8 tasks)
+bash scripts/run_dramaqa.sh     # continual DramaQA (5 tasks)</code></pre>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ BibTeX ═══════════════════════════ -->
+<section class="section" id="BibTeX">
+  <div class="container is-max-desktop content">
+    <h2 class="title">BibTeX</h2>
+    <pre><code>@inproceedings{nguyen2026dynatokens,
+  title     = {DynaTokens: Controlling Token Dynamics for Continual Video-Language Understanding},
+  author    = {Nguyen, Toan and Liu, Yang and De Melo, Celso and Salim, Flora D.},
+  booktitle = {Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing (EMNLP)},
+  year      = {2026}
+}</code></pre>
+  </div>
+</section>
+
+<footer class="footer" style="padding: 1rem 0; background-color: #f5f5f5;">
+  <div class="container">
+    <div class="columns is-centered">
+      <div class="column is-8">
+        <div class="content has-text-centered is-size-7">
+          <p style="margin-bottom: 0;">
+            This research was supported by the US Army International Technology Center Pacific (ITC-IPAC) under Contract No. FA520923C0020.
+            Compute was provided by ResetData, NCI Australia (NCRIS) and the UNSW Katana cluster.
+          </p>
+          <p style="margin-bottom: 0;">
+            Website adapted from <a href="https://github.com/nerfies/nerfies.github.io">nerfies.github.io</a>. Thanks to the original authors for the template.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script>
+  function switchTab(prefix, ids, active) {
+    ids.forEach(function (id) {
+      document.getElementById(prefix + id + '-btn').classList.remove('is-active');
+      document.getElementById(prefix + id).style.display = 'none';
+    });
+    document.getElementById(prefix + active + '-btn').classList.add('is-active');
+    document.getElementById(prefix + active).style.display = 'block';
+    if (window.MathJax && MathJax.typesetPromise) { MathJax.typesetPromise(); }
+  }
+  function showTab(tab)         { switchTab('tab-', ['challenges', 'key-idea', 'method', 'theory'], tab); }
+  function showResultTab(tab)   { switchTab('tab-', ['videoqa', 'stream', 'crossmodal'], tab); }
+  function showAblationTab(tab) { switchTab('tab-ablation-', ['loss', 'steps', 'cost', 'tokens'], tab); }
+</script>
+
+</body>
+</html>
